@@ -1,0 +1,49 @@
+name: iOS simulator acceptance
+on:
+  push:
+    branches: [release/1.0-ios]
+    paths:
+      - app/ios/**
+      - app/src/**
+      - app/package*.json
+      - app/capacitor.config.json
+      - .github/workflows/ios-simulator.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    if: github.repository == 'RasmusGunnar/webkiosk-app' && github.event.repository.private == false && github.ref == 'refs/heads/release/1.0-ios'
+    runs-on: macos-26
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Prepare the bundled native app
+        working-directory: app
+        env:
+          VITE_SUPABASE_URL: https://backend.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_simulator
+          VITE_PUBLIC_APP_URL: https://familiekalender.invalid
+          VITE_NATIVE_PUSH_ENABLED: 'false'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npx --no-install cap sync ios
+          npm run verify:native
+      - name: Compile and exercise iPhone and iPad
+        run: python3 app/ios/simulator_smoke.py "$RUNNER_TEMP/ios-evidence"
+      - name: Retain native screenshots and build receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-native-evidence
+          path: ${{ runner.temp }}/ios-evidence
+          retention-days: 1
+          if-no-files-found: warn

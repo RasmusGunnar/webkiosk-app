@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F01000000000000000000001 /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01000000000000000000002 /* OnboardingTests.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -21,6 +22,8 @@ E91010000000000000000002 /* InfoPlist.strings in Resources */ = {isa = PBXBuildF
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F01000000000000000000002 /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUITests/OnboardingTests.swift; sourceTree = SOURCE_ROOT; };
+		F01000000000000000000003 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -54,6 +57,7 @@ E91010000000000000000004 /* en-GB */ = {isa = PBXFileReference; lastKnownFileTyp
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				F01000000000000000000002 /* OnboardingTests.swift */,
 				504EC3051FED79650016851F /* Products */,
 				AE679ABFF7394828AB5FE62F /* Resources */,
 			);
@@ -63,6 +67,7 @@ E91010000000000000000004 /* en-GB */ = {isa = PBXFileReference; lastKnownFileTyp
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				F01000000000000000000003 /* AppUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -96,6 +101,17 @@ E91010000000000000000001 /* InfoPlist.strings */,
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		F01000000000000000000004 /* AppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F01000000000000000000005;
+			buildPhases = (F01000000000000000000006 /* Sources */,);
+			buildRules = ();
+			dependencies = (F01000000000000000000009 /* App */,);
+			name = AppUITests;
+			productName = AppUITests;
+			productReference = F01000000000000000000003;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
@@ -125,6 +141,7 @@ E91010000000000000000001 /* InfoPlist.strings */,
 				LastSwiftUpdateCheck = 920;
 				LastUpgradeCheck = 920;
 				TargetAttributes = {
+					F01000000000000000000004 = {CreatedOnToolsVersion = 26.0; TestTargetID = 504EC3031FED79650016851F; };
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
@@ -154,6 +171,7 @@ E91010000000000000000001 /* InfoPlist.strings */,
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				F01000000000000000000004 /* AppUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -177,6 +195,7 @@ E91010000000000000000002 /* InfoPlist.strings in Resources */,
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		F01000000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F01000000000000000000001,); runOnlyForDeploymentPostprocessing = 0; };
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -209,6 +228,16 @@ E91010000000000000000001 /* InfoPlist.strings */ = {isa = PBXVariantGroup; child
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		F01000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; PRODUCT_BUNDLE_IDENTIFIER = dk.rasmusgunnar.familiekalender.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = App; };
+			name = Debug;
+		};
+		F01000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 15.0; PRODUCT_BUNDLE_IDENTIFIER = dk.rasmusgunnar.familiekalender.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = App; };
+			name = Release;
+		};
 		504EC3141FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
@@ -365,6 +394,7 @@ E91010000000000000000001 /* InfoPlist.strings */ = {isa = PBXVariantGroup; child
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		F01000000000000000000005 = {isa = XCConfigurationList; buildConfigurations = (F01000000000000000000007, F01000000000000000000008,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -384,6 +414,14 @@ E91010000000000000000001 /* InfoPlist.strings */ = {isa = PBXVariantGroup; child
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin PBXContainerItemProxy section */
+		F0100000000000000000000A = {isa = PBXContainerItemProxy; containerPortal = 504EC2FC1FED79650016851F; proxyType = 1; remoteGlobalIDString = 504EC3031FED79650016851F; remoteInfo = App; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		F01000000000000000000009 /* App */ = {isa = PBXTargetDependency; target = 504EC3031FED79650016851F; targetProxy = F0100000000000000000000A; };
+/* End PBXTargetDependency section */
 
 /* Begin XCLocalSwiftPackageReference section */
 		D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */ = {

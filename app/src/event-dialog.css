@@ -1,0 +1,108 @@
+/* One scroll area per appointment. Header and controls reserve their own space.
+   The backdrop tracks visualViewport through dialog-accessibility.js. */
+.event-backdrop {
+  container: appointment / size;
+  padding-top: max(var(--dialog-edge), env(safe-area-inset-top));
+  padding-bottom: max(var(--dialog-edge), env(safe-area-inset-bottom));
+}
+.event-backdrop > .calendar-modal.event-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  margin-block: auto;
+  padding: 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-padding: 8px;
+  overflow-wrap: anywhere;
+}
+.event-dialog > .modal-header {
+  position: static;
+  background: inherit;
+  flex: none;
+  padding: 0 0 14px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.event-dialog .modal-header > div { min-width: 0 }
+.event-dialog .modal-header .icon-button { flex: 0 0 44px }
+.event-dialog [data-dialog-heading]:focus { outline: none }
+.event-dialog .eyebrow { margin-bottom: 5px; letter-spacing: .04em; line-height: 1.5 }
+.event-dialog > form:not([hidden]), .event-dialog > #calendar-modal-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: visible;
+  gap: 0;
+}
+.event-dialog .event-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+  min-height: 0;
+  padding: 5px;
+  margin-inline: 0;
+}
+.event-scroll .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+.event-scroll .form-grid > *, .event-scroll .import-people { min-width: 0 }
+.event-scroll :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.event-scroll > :is(input, select, textarea, .import-people) { display: block; margin: 0 0 14px }
+.event-scroll > .import-people { display: flex; padding: 6px 10px; gap: 4px 14px }
+.event-scroll .import-people label { min-height: 42px; margin: 0; max-width: 100% }
+.event-scroll .import-people input { flex: none; margin: 0; accent-color: var(--ux-green) }
+.event-scroll .source-notice { margin-top: 0 }
+.event-scroll .hint { line-height: 1.5; margin-bottom: 12px }
+.event-scroll .interval-all-day { min-height: 40px; margin: 0 }
+.event-dialog form > .message { flex: none; margin: 6px 0 0; max-height: 5em; overflow-y: auto }
+.event-dialog form > .message:empty { display: none }
+.event-dialog form > .modal-actions, .event-dialog #calendar-modal-form > .modal-actions {
+  position: static;
+  flex: none;
+  flex-flow: row wrap;
+  margin: 10px 0 0;
+  gap: 8px;
+  padding: 12px 0 0;
+  background: inherit;
+  border-top: 1px solid var(--border-subtle);
+}
+.event-dialog .modal-actions button { min-height: 44px; white-space: normal; overflow-wrap: anywhere }
+@media (max-width: 699px) {
+  .event-backdrop > .calendar-modal.event-dialog { padding: 14px }
+  .event-dialog .event-scroll :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size: 16px }
+  .event-dialog .modal-actions button { padding-inline: 9px }
+  .event-scroll .form-grid { grid-template-columns: minmax(0, 1fr) }
+  .event-scroll .event-date input, .event-scroll .event-time input {
+    width: 100%;
+    min-inline-size: 0;
+    padding-inline: 7px;
+  }
+  .event-scroll .calendar-fields > .form-grid:has(#calendar-all-day:checked) > .event-date { grid-column: 1/-1 }
+  .event-scroll .calendar-person-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); gap: 6px }
+  .event-scroll .calendar-person-pill.person-choice { padding: 6px; min-width: 58px; max-width: none }
+}
+@media (min-width: 375px) and (max-width: 699px) {
+  .event-scroll .calendar-fields > .form-grid { grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); column-gap: 10px }
+  .event-scroll .calendar-fields > .form-grid > :not(.event-date,.event-time) { grid-column: 1/-1 }
+}
+/* With a keyboard or in landscape, let the whole panel scroll together.
+   A height query on the visual viewport also works when innerHeight is unchanged. */
+@container appointment (max-height: 500px) {
+  .event-dialog > form:not([hidden]), .event-dialog > #calendar-modal-form { flex: none }
+  .event-dialog .event-scroll { flex: none; overflow: visible }
+  .event-dialog > .modal-header { margin-bottom: 4px; padding-bottom: 6px }
+}
+.plan-modal.ux-readonly {
+  overflow-wrap: anywhere;
+  display: block;
+  line-height: 1.5;
+}
+.plan-modal.ux-readonly > .modal-header, .plan-modal.ux-readonly > .modal-actions { position: static; background: inherit }
+.plan-modal.ux-readonly > .modal-actions { flex-flow: row wrap; gap: 10px }
+.plan-modal.ux-readonly .modal-actions button { min-height: 46px; min-width: 76px }
+.plan-modal.ux-readonly .modal-actions [data-edit-wall-event] { min-width: 124px }

@@ -7,9 +7,27 @@ export class PlanEditor{
  constructor({root,getRows,getContext,save,remove,onSaved,fetchRecipe,saveRecipe,getRecipes=()=>[],chooseRecipe,openRecipe}){Object.assign(this,{root,getRows,getContext,save,remove,onSaved,fetchRecipe,saveRecipe,getRecipes,chooseRecipe,openRecipe});this.busy=false;root.addEventListener('dismiss-dialog',()=>this.close())}
  get opened(){return Boolean(this.root.firstChild)}
  close(force=false){if(this.busy&&!force)return;this.root.innerHTML='';this.busy=false}
- view({title,date,time,note,people,source,recipe,location}){
-  this.root.innerHTML=("<div id=\"plan-modal\" class=\"modal-backdrop\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"plan-editor-title\"><section class=\"calendar-modal plan-modal ux-readonly\"><header class=\"modal-header\"><div><p class=\"eyebrow\">"+t("plan_editor.family_overview")+"</p><h2 id=\"plan-editor-title\">")+escape(title)+("</h2></div><button type=\"button\" data-plan-close aria-label=\""+t("common.close")+"\">×</button></header><p>")+escape([date,time].filter(Boolean).join(' · '))+'</p>'+(location?'<p>'+escape(location)+'</p>':'')+(people?'<p>'+escape(people)+'</p>':'')+(source?'<p class="source-label">'+escape(source)+'</p>':'')+(note?'<p class="plan-note">'+escape(note)+'</p>':'')+(recipe?recipeDetails(recipe):'')+("<p class=\"hint\">"+t("plan_editor.change_plans_from_a_phone_or_computer")+"</p><button type=\"button\" data-plan-close>"+t("common.close")+"</button></section></div>")
+ view({title,date,time,note,people,source,recipe,location,onEdit}){
+  this.root.innerHTML=`<div id="plan-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="plan-editor-title">
+   <section class="calendar-modal plan-modal ux-readonly">
+    <header class="modal-header">
+     <div><p class="eyebrow">${t('plan_editor.family_overview')}</p><h2 id="plan-editor-title">${escape(title)}</h2></div>
+     <button type="button" data-plan-close aria-label="${t('common.close')}">×</button>
+    </header>
+    <p>${escape([date,time].filter(Boolean).join(' · '))}</p>
+    ${location?'<p>'+escape(location)+'</p>':''}
+    ${people?'<p>'+escape(people)+'</p>':''}
+    ${source?'<p class="source-label">'+escape(source)+'</p>':''}
+    ${note?'<p class="plan-note">'+escape(note)+'</p>':''}
+    ${recipe?recipeDetails(recipe):''}
+    ${onEdit?`<div class="modal-actions">
+      <button type="button" data-plan-close>${t('common.close')}</button>
+      <button type="button" data-edit-wall-event class="primary-button">${t('app.edit')}</button>
+    </div>`:`<p class="hint">${t('plan_editor.change_plans_from_a_phone_or_computer')}</p><button type="button" data-plan-close>${t('common.close')}</button>`}
+   </section>
+  </div>`
   this.bindClose()
+  if(onEdit)this.root.querySelector('[data-edit-wall-event]').onclick=()=>{this.close();onEdit()}
  }
  bindClose(){this.root.querySelectorAll('[data-plan-close]').forEach(b=>b.onclick=()=>this.close());this.root.querySelector('.modal-backdrop').onclick=e=>{if(e.target===e.currentTarget)this.close()}}
  confirmRemoveMeal(id){

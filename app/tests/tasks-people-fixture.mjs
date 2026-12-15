@@ -1,7 +1,7 @@
 // Full app UI with a loopback-only fixture bridge to real PostgreSQL/WASM RPCs.
 // Auth/session + HTTP routing are test doubles; hosted Supabase and websocket
 // transport are never used. See database-results.json for that coverage boundary.
-import {chromium,expect} from '@playwright/test'
+import {chromium,webkit,expect} from '@playwright/test'
 import {createServer,build,preview} from 'vite'
 import {execFileSync} from 'node:child_process'
 import {randomUUID as cryptoUUID} from 'node:crypto'
@@ -36,8 +36,12 @@ if(process.env.PERFORMANCE_BUILD==='1'){
  const serving=await preview({...viteConfig,build:{outDir},preview:{host:'127.0.0.1',port:5196,strictPort:true}})
  server={close:()=>new Promise(resolve=>serving.httpServer.close(resolve))}
 }else{server=await createServer(viteConfig);await server.listen()}
-const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
-const context=await browser.newContext({locale:'da-DK',timezoneId:'Europe/Copenhagen',viewport:{width:390,height:844},hasTouch:true})
+const browser=process.env.WEBKIT_PATH
+ ? await webkit.launch({executablePath:process.env.WEBKIT_PATH,headless:true})
+ : await chromium.launch({executablePath:process.env.CHROMIUM_PATH||(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined),headless:true})
+// The test server doubles use Playwright routes. A service worker bypasses
+// those routes on WebKit after reload. Offline-shell tests run separately.
+const context=await browser.newContext({serviceWorkers:'block',locale:'da-DK',timezoneId:'Europe/Copenhagen',viewport:{width:390,height:844},hasTouch:true})
 const checks=[],shots=[],errors=[],unknown=[],pass=name=>{checks.push(name);console.log('BROWSER PASS '+name)}
 const user={id:ids.adult,email:'review@example.test',role:'authenticated',aud:'authenticated',app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()}
 const token=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:user.id,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture'
@@ -56,8 +60,8 @@ await context.route('**/*',async route=>{
    if(url.pathname==='/auth/v1/user')data={...user,id:uid}
    else if(url.pathname.startsWith('/rest/v1/rpc/')){
     const name=url.pathname.split('/').pop(),body=request.postDataJSON()||{}
-    if(!['get_reward_state','reward_action','subscription_access','list_household_members','list_hidden_calendar_imports','sync_calendar_mutation'].includes(name))throw Error('Unexpected RPC '+name)
-    const entries=Object.entries(body);data=(await query(`select public.${name}(${entries.map(([k],i)=>{if(!/^p_[a-z_]+$/.test(k))throw Error('bad parameter');return k+'=>$'+(i+1)}).join(',')}) result`,entries.map(([,v])=>typeof v==='object'&&v!==null?JSON.stringify(v):v))).rows[0].result
+    if(!['get_reward_state','reward_action','subscription_access','list_household_members','list_hidden_calendar_imports','edit_imported_calendar_scope','restore_calendar_import','sync_calendar_mutation'].includes(name))throw Error('Unexpected RPC '+name)
+    const entries=Object.entries(body);data=(await query(`select public.${name}(${entries.map(([k],i)=>{if(!/^p_[a-z_]+$/.test(k))throw Error('bad parameter');return k+'=>$'+(i+1)}).join(',')}) result`,entries.map(([key,v])=>key==='p_delete_ids'?v:typeof v==='object'&&v!==null?JSON.stringify(v):v))).rows[0].result
    }else if(url.pathname.startsWith('/rest/v1/')){
     const table=url.pathname.split('/').pop()
     if(!['households','household_members','household_people','calendar_items','calendar_feeds','calendar_revisions','profiles','recipes','recipe_ratings','recipe_ingredients','recipe_instructions','household_invitations'].includes(table))throw Error('Unexpected table '+table)

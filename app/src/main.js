@@ -34,6 +34,7 @@ import './stars.css'
 import './layout-stability.css'
 import './design-polish.css'
 import './device-capabilities.css'
+import './event-dialog.css'
 import {todayMeal,MealImages} from './lib/today-meal.js'
 import {isAnnualType,birthdayPerson,annualEventValues} from './lib/annual-events.js'
 import {hiddenImportLabel} from './lib/imported-scopes.js'
@@ -567,7 +568,7 @@ function renderDashboard(preserveDialogs = false) {
     ? [activeInput.selectionStart, activeInput.selectionEnd] : null
   const dialogScroll = [savedCalendarModal, savedSettingsModal].filter(Boolean).map(modal => {
     const panel = modal.firstElementChild
-    return [panel, panel.scrollTop]
+    return [panel, panel.scrollTop, panel.querySelector('.event-scroll')?.scrollTop]
   })
   syncDefaultCalendarViewMode()
 
@@ -631,7 +632,10 @@ ${renderProductHeader()}
   document.querySelector('#logout-button')?.addEventListener('click', handleLogout)
   if (savedCalendarModal) document.querySelector('#calendar-modal')?.replaceWith(savedCalendarModal)
   if (savedSettingsModal) document.querySelector('#settings-modal')?.replaceWith(savedSettingsModal)
-  for (const [panel, scrollTop] of dialogScroll) panel.scrollTop = scrollTop
+  for (const [panel, scrollTop, bodyTop] of dialogScroll) {
+    panel.scrollTop = scrollTop
+    if(bodyTop != null) panel.querySelector('.event-scroll').scrollTop = bodyTop
+  }
   if (restoreInput) { activeInput.focus({ preventScroll: true }); if (selection) activeInput.setSelectionRange(...selection) }
   document.querySelector('#new-calendar-button').addEventListener('click', openCreateSheet)
   document.querySelector('#calendar-today-button').addEventListener('click', () => { calendarCursorDate = new Date(); render() })
@@ -1034,14 +1038,15 @@ function renderCalendarModal() {
   const canUseWeekdays = !item && !isBirthday && !isMilestone
 
   return `
-    <div id="calendar-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title">
-      <div class="calendar-modal">
+    <div id="calendar-modal" class="modal-backdrop event-backdrop" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title">
+      <div class="calendar-modal event-dialog">
         <header class="modal-header">
-          <h2 id="calendar-modal-title">${mode}</h2>
+          <h2 id="calendar-modal-title" tabindex="-1" data-dialog-heading>${mode}</h2>
           <button id="calendar-modal-close" class="icon-button" type="button" aria-label="${t("common.close")}">×</button>
         </header>
 
         <form id="calendar-modal-form">
+          <div class="event-scroll">
           ${readOnly ? '<p class="source-notice">' + (managedTask(item)&&!rewardsUI.adult?(t("app.reward_tasks_are_edited_by_an_adult")):item.isVirtualMilestone ? (t("app.automatic_milestone_from_the_calendar_s_list_of_traditions")) : (t("app.imported_from")+" ") + sourceLabel(item) + t('calendar.edit_source')) + '</p>' : ''}
           ${item?.isYearlyOccurrence ? ("<p class=\"source-notice\">"+t('annual.edit_all_years')+"</p>") : ''}
           <fieldset class="calendar-fields" ${readOnly ? 'disabled' : ''}>
@@ -1057,21 +1062,21 @@ function renderCalendarModal() {
               <input id="calendar-birthday-person" name="birthdayPerson" list="birthday-people" value="${escapeHtml(birthdayPerson(item,householdPeople))}" maxlength="1000" autocomplete="off" disabled />
               <datalist id="birthday-people">${householdPeople.filter(isActiveHouseholdPerson).map(p=>'<option value="'+escapeHtml(p.name)+'"></option>').join('')}</datalist>
             </div>
-            <div>
+            <div class="event-date">
               <label for="calendar-date">${t("app.start_date")}</label>
               <input id="calendar-date" name="date" type="date" value="${escapeHtml(values.date)}" required />
             </div>
 
-            <div>
+            <div class="event-time">
               <label for="calendar-time">${t("app.start_time")}</label>
               <input id="calendar-time" name="time" type="time" value="${escapeHtml(values.time)}" />
             </div>
 
-            <div class="interval-field">
+            <div class="interval-field event-date">
               <label for="calendar-end-date">${t("app.end_date")}</label>
               <input id="calendar-end-date" name="endDate" type="date" value="${escapeHtml(interval.endDate)}" required />
             </div>
-            <div class="interval-field">
+            <div class="interval-field event-time">
               <label for="calendar-end-time">${t("app.end_time")}</label>
               <input id="calendar-end-time" name="endTime" type="time" value="${escapeHtml(interval.endTime)}" />
             </div>
@@ -1142,6 +1147,7 @@ function renderCalendarModal() {
           </div>
 
           </fieldset>
+          </div>
           <p id="calendar-editor-message" class="message" role="status"></p>
           <footer class="modal-actions">
             ${item && !readOnly ? ("<button id=\"calendar-modal-delete\" class=\"danger-button\" type=\"button\">"+t("app.delete")+"</button>") : ''}
@@ -2104,12 +2110,36 @@ function openEditCalendarModal(itemId) {
   detailRoot.innerHTML=''
   rewardsUI.close()
 
-  if(mode()==='kiosk'){const item=findRenderableCalendarItem(itemId);if(item)planEditor.view({title:getCalendarItemTitle(item),date:formatDayHeaderDate(parseDateIso(item.date)),time:item.time,note:getCalendarValue(item,'note'),location:getCalendarValue(item,'location'),people:calendarPeopleLabel(item),source:sourceLabel(item)});return}
   const item = findRenderableCalendarItem(itemId)
   if (!item) return
+  if(mode()==='kiosk'){
+    const userId=session?.user.id,householdId=activeHousehold?.id
+    const onEdit=canEditWallEvent(item)?()=>{
+      if(session?.user.id!==userId||activeHousehold?.id!==householdId)return
+      const current=findRenderableCalendarItem(itemId)
+      if(canEditWallEvent(current))showCalendarEditor(current)
+    }:null
+    planEditor.view({title:getCalendarItemTitle(item),date:eventDisplayRange(item),
+      note:getCalendarValue(item,'note'),location:getCalendarValue(item,'location'),
+      people:calendarPeopleLabel(item),source:sourceLabel(item),onEdit})
+    return
+  }
+  showCalendarEditor(item)
+}
+
+// Only an owner's signed-in kiosk can edit appointments. A paired wall uses
+// a separate anonymous session and never receives account editing controls.
+function canEditWallEvent(item) {
+  return Boolean(item && !isWall() && !session?.offlineOnly && mode()==='kiosk' &&
+    householdRole==='owner' && syncEngine &&
+    !item.isVirtualMilestone && !item.data?.allowanceContractId && !managedTask(item) &&
+    !isHouseholdPlan(item) && (!imported(item)||canEditImported(item)))
+}
+
+function showCalendarEditor(item) {
   if(item.data?.allowanceContractId){rewardsUI.taskDetail(item,activePersonFilter);return}
   if(imported(item)&&canEditImported(item)){importedEditor.open(item);return}
-  editingCalendarItemId = itemId
+  editingCalendarItemId = item.id
   editingCalendarSnapshot = structuredClone(item)
   editingRowsSnapshot = structuredClone(calendarItems)
   isCalendarModalOpen = true; message = ''

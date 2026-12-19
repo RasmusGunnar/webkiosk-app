@@ -15,9 +15,12 @@ const out=new URL('../../supabase/.temp/tasks-people-ux/',import.meta.url),root=
 mkdirSync(out,{recursive:true})
 let visualId=0
 const randomUUID=()=>process.env.VISUAL_PHASE?'10000000-0000-4000-8000-'+String(++visualId).padStart(12,'0'):cryptoUUID()
+export const newcomer=cryptoUUID()
 const hid=randomUUID(),rasmus=randomUUID(),carl=randomUUID(),ordinary=randomUUID(),approval=randomUUID(),activity=randomUUID(),overflow=randomUUID()
 const personIds=[rasmus,carl,...Array.from({length:3},()=>randomUUID())]
 await actor(null)
+await query("insert into auth.users(id,email,email_confirmed_at) values ($1,'new@example.test',now())",[newcomer])
+await query("update auth.users set email='jakob@example.test',email_confirmed_at=now() where id=$1",[ids.stranger])
 await query("insert into public.households(id,name,created_by) values($1,'Familien Jensen',$2)",[hid,ids.adult])
 await query("insert into public.household_members(household_id,user_id,role) values($1,$2,'owner'),($1,$3,'child') on conflict do nothing",[hid,ids.adult,ids.child])
 for(const [i,name]of ['Rasmus','Carl','Ida','Jakob','Sofie'].entries())await query("insert into public.household_people(id,household_id,name,role,color,sort_order) values($1,$2,$3,$4,$5,$6)",[personIds[i],hid,name,i===0?'adult':'child',['#6b8da0','#8e9e65','#b98486','#b69562','#9484ad'][i],i])
@@ -55,20 +58,20 @@ await context.route('**/*',async route=>{
   let data,status=200
   try{
    const uid=JSON.parse(Buffer.from(request.headers().authorization.split('.')[1],'base64url').toString()).sub
-   if(![ids.adult,ids.child].includes(uid))throw Error('Unknown fixture identity')
+   if(![ids.adult,ids.child,ids.stranger,newcomer].includes(uid))throw Error('Unknown fixture identity')
    await actor(uid)
    if(url.pathname==='/auth/v1/user')data={...user,id:uid}
    else if(url.pathname.startsWith('/rest/v1/rpc/')){
     const name=url.pathname.split('/').pop(),body=request.postDataJSON()||{}
-    if(!['get_reward_state','reward_action','subscription_access','list_household_members','list_hidden_calendar_imports','edit_imported_calendar_scope','restore_calendar_import','sync_calendar_mutation'].includes(name))throw Error('Unexpected RPC '+name)
-    const entries=Object.entries(body);data=(await query(`select public.${name}(${entries.map(([k],i)=>{if(!/^p_[a-z_]+$/.test(k))throw Error('bad parameter');return k+'=>$'+(i+1)}).join(',')}) result`,entries.map(([key,v])=>key==='p_delete_ids'?v:typeof v==='object'&&v!==null?JSON.stringify(v):v))).rows[0].result
+    if(!['family_profile_action','create_household','accept_household_invitation','get_reward_state','reward_action','subscription_access','list_household_members','list_hidden_calendar_imports','edit_imported_calendar_scope','restore_calendar_import','sync_calendar_mutation'].includes(name))throw Error('Unexpected RPC '+name)
+    const entries=Object.entries(body);data=name==='list_household_members'?(await query('select * from public.list_household_members($1)',[body.p_household_id])).rows:(await query(`select public.${name}(${entries.map(([k],i)=>{if(!/^p_[a-z_]+$/.test(k))throw Error('bad parameter');return k+'=>$'+(i+1)}).join(',')}) result`,entries.map(([key,v])=>key==='p_delete_ids'?v:typeof v==='object'&&v!==null?JSON.stringify(v):v))).rows[0].result
    }else if(url.pathname.startsWith('/rest/v1/')){
     const table=url.pathname.split('/').pop()
     if(!['households','household_members','household_people','calendar_items','calendar_feeds','calendar_revisions','profiles','recipes','recipe_ratings','recipe_ingredients','recipe_instructions','household_invitations'].includes(table))throw Error('Unexpected table '+table)
     if(request.method()!=='GET'&&request.method()!=='HEAD')throw Error('Unexpected write '+table)
     const values=[],where=[]
     for(const [key,value]of url.searchParams){if(['select','order','limit','offset'].includes(key))continue;if(!/^[a-z_]+$/.test(key)||!value.startsWith('eq.'))throw Error('Unsupported filter '+key);values.push(value.slice(3));where.push(key+'=$'+values.length)}
-    if(table==='households'){values.push(hid);where.push('id=$'+values.length)}
+    if(table==='households'&&uid!==newcomer){values.push(hid);where.push('id=$'+values.length)}
     const order=(url.searchParams.get('order')||'').split(',').filter(Boolean).map(part=>{const [column,direction]=part.split('.');if(!/^[a-z_]+$/.test(column)||!['asc','desc'].includes(direction))throw Error('Unsupported order');return column+' '+direction}).join(',')
     data=(await query('select to_jsonb(t) data from public.'+table+' t'+(where.length?' where '+where.join(' and '):'')+(order?' order by '+order:''),values)).rows.map(r=>r.data)
     if((request.headers().accept||'').includes('vnd.pgrst.object'))data=data[0]||null
@@ -82,9 +85,9 @@ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message)
 const shot=async(name,label)=>{await expect(page.locator('.reward-delta')).toHaveCount(0);const taskId=/^(04|05)-/.test(name)?ordinary:/^(06|07|08|09)-/.test(name)?approval:null;if(taskId)await page.locator('[data-reward-task="'+taskId+'"]').evaluate(el=>el.scrollIntoView({block:'center'}));await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),fullPage:false});shots.push({name,label})}
 const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
 export {db,query,actor,today,ids,out,root,api,hid,rasmus,carl,personIds,ordinary,approval,activity,overflow,server,browser,context,page,checks,shots,errors,unknown,pass,shot,fits,session,user};
-export async function switchUser(uid){
+export async function switchUser(uid,readySelector='.product-nav'){
  const access_token=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:uid,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture';
- await page.evaluate(session=>localStorage.setItem('sb-127-auth-token',JSON.stringify(session)),{...session,access_token,user:{...user,id:uid}});await page.reload();await expect(page.locator('.product-nav')).toBeVisible();
+ await page.evaluate(session=>localStorage.setItem('sb-127-auth-token',JSON.stringify(session)),{...session,access_token,user:{...user,id:uid}});await page.reload();await expect(page.locator(readySelector)).toBeVisible();
  // The shell may use cached data immediately. Scenarios start after the new
  // identity's initial refresh, rather than racing that legitimate data update.
  await page.waitForLoadState('networkidle');

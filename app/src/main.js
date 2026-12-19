@@ -35,6 +35,8 @@ import './layout-stability.css'
 import './design-polish.css'
 import './device-capabilities.css'
 import './event-dialog.css'
+import './family-setup.css'
+import {familySetup} from './lib/family-setup.js'
 import {todayMeal,MealImages} from './lib/today-meal.js'
 import {isAnnualType,birthdayPerson,annualEventValues} from './lib/annual-events.js'
 import {hiddenImportLabel} from './lib/imported-scopes.js'
@@ -219,6 +221,17 @@ const planEditor=new PlanEditor({getRecipes:()=>libraryRecipes,chooseRecipe:date
  onSaved:({removedMeal=false}={})=>{message=removedMeal?t('meal.removed'):t('app.saved_for_the_family');updateCalendarSurface()}
 })
 let pendingInvite=consumeInvite(location,history,sessionStorage)
+const setupContext=()=>session?.user&&activeHousehold&&canManageFeeds()&&!isWall()&&mode()!=='kiosk'&&subscriptionAccess.state.canUsePremium
+ ? {key:sessionEpoch+':'+activeHousehold.id+':'+session.user.id,id:activeHousehold.id,name:getHouseholdName(activeHousehold),uid:session.user.id,owner:householdRole==='owner'}:null
+const setup=familySetup({
+ client:supabase,base:publicUrl,context:setupContext,
+ refresh:async()=>{await Promise.all([loadHouseholdPeople(),loadRewardsV2()]);updateCalendarSurface()},
+ finish:what=>{
+  if(what==='finish')setProductRoute('calendar')
+  else if(what==='aula'&&aulaUI.allowed)void aulaUI.action('open')
+  else openSettingsModal(what==='feeds'?'feeds':'family')
+ }
+})
 let authScreen=location.hash.includes('type=recovery')||sessionStorage.getItem('familiekalender.recovery')?'recovery':'login'
 const wakeScreen=new WakeScreen({api:nativeWakeApi||navigator.wakeLock,visible:()=>nativeActive&&!document.hidden,onStatus:status=>{const el=document.querySelector('#wake-status');if(el)el.textContent=status}})
 let lastClockMinute=''
@@ -342,6 +355,7 @@ async function applySession(nextSession) {
   } catch (error) { message = userError(error); render() }
 }
 async function activateHousehold(household) {
+  setup.close()
   initialHouseholdLoad=true
   rewardsUI.close(true);rewardState=emptyRewards();
   realtime.stop(); syncEngine?.stop(); rewardMotion.reset()
@@ -415,6 +429,7 @@ async function reconnectCalendar() {
 }
 
 function clearSessionState() {
+  setup.close()
   avatarCache.clear()
   wallService.stop();nativeFamily.close();void subscriptionAccess.detach()
   rewardsUI.close(true);rewardState=emptyRewards();rewardLoadVersion++
@@ -443,6 +458,7 @@ function clearSessionState() {
 function canManageFeeds() { return ['owner', 'admin'].includes(householdRole) }
 
 function render({ preserveDialogs = false } = {}) {
+  setup.check()
   aulaUI.syncContext()
   if(isPublicPage){app.innerHTML=renderPublicPage(location.pathname);return}
   if(accountPath&&session&&authScreen!=='recovery'){renderAccountPage();return}
@@ -542,20 +558,35 @@ function renderCreateFirstHousehold() {
       </section>
 
       ${renderInvitation()}
+      ${pendingInvite?'':`
+      <form id="join-family" class="panel stack-form">
+        <h2>${t('family.join')}</h2>
+        <label>${t('family.paste')}<input name="link" autocomplete="off" type="url" required></label>
+        <button>${t('family.review')}</button>
+      </form>
       <form id="household-form" class="panel stack-form">
         <h2>${t("app.create_family")}</h2>
         <label for="household-name">${t("app.name")}</label>
         <input id="household-name" name="name" type="text" required />
         <button type="submit">${t("app.create_family")}</button>
-      </form>
+      </form>`}
 
       <p id="message" class="message">${escapeHtml(message)}</p>
     </main>
   `
 
   document.querySelector('#logout-button')?.addEventListener('click', handleLogout)
-  document.querySelector('#household-form').addEventListener('submit', handleCreateHousehold)
+  document.querySelector('#join-family')?.addEventListener('submit',ev=>{
+    ev.preventDefault()
+    const link=parseAppLink(ev.target.elements.link.value.trim(),{base:publicUrl,localOrigin:location.origin})
+    if(link?.kind!=='invite'){document.querySelector('#message').textContent=t('family.invalid');return}
+    pendingInvite=link.token
+    sessionStorage.setItem('familiekalender.pending-invite',pendingInvite)
+    message='';render()
+  })
+  document.querySelector('#household-form')?.addEventListener('submit', handleCreateHousehold)
   document.querySelector('#accept-invite')?.addEventListener('click',acceptInvitation)
+  document.querySelector('#dismiss-invite')?.addEventListener('click',()=>{pendingInvite='';sessionStorage.removeItem('familiekalender.pending-invite');render()})
 }
 
 function renderDashboard(preserveDialogs = false) {
@@ -1812,6 +1843,7 @@ async function handleCreateHousehold(event) {
   const created = findCreatedHousehold(data, previousIds, name) || households[0]
   if (created) await activateHousehold(created)
   message = ''; render(); await refreshHousehold()
+  if(created&&activeHousehold?.id===created.id)void setup.open()
 }
 
 async function loadCalendarItems() {
@@ -2886,7 +2918,7 @@ function renderHome() {
 }
 function renderFamilyHome(){
  const people=householdPeople.filter(isActiveHouseholdPerson)
- return ("<div class=\"family-view\"><section class=\"ux-family-intro\"><div><p class=\"eyebrow\">"+t("app.everyday_life_together")+"</p><h3>")+escapeHtml(getHouseholdName(activeHousehold))+'</h3><p>'+people.length+(" "+t("app.family_profiles_your_role_is")+" ")+escapeHtml(roleLabel(householdRole)).toLocaleLowerCase('da')+'</p></div>'+icon('family')+'</section><div class="ux-family-grid">'+people.map(person=>'<article class="ux-family-person" style="--person-color:'+escapeHtml(person.color||'#64748b')+'">'+renderPersonAvatar(person,'ux-family-avatar')+'<h4>'+escapeHtml(person.name)+'</h4><p>'+escapeHtml(personRoleLabel(person.role))+'</p><div class="family-person-actions">'+(rewardEnabled(person)?'<button data-child-day="'+person.id+("\">"+t("app.my_day")+"</button>"):'')+(rewardsUI.adult?'<button data-reward-config="'+person.id+("\">"+t("app.tasks_rewards")+"</button>"):'')+("<button data-open-settings=\"people\">"+t("app.view_profile")+" ")+icon('arrow')+'</button></div></article>').join('')+'<button class="ux-add-person" data-open-settings="people">'+icon('plus')+("<strong>"+t("app.add_a_person")+"</strong><span>"+t("app.children_do_not_need_their_own_login")+"</span></button></div><div class=\"ux-family-tools\">")+aulaUI.familyCard()+'<section class="family-tool-group"><h3>'+t('polish.family_connections')+'</h3>'+nativeFamily.links()+'</section><section class="family-tool-group"><h3>'+t('polish.family_settings')+'</h3>'+[['family',(t("app.members_and_invitations")),(t("app.give_others_access_to_the_family")),'family'],['feeds',(t("app.calendar_import")),(t("aula.other_calendars")),'calendar'],['device',(t("app.wall_display_and_device")),(t("app.set_up_this_screen_for_your_home")),'today'],['appearance',(t("app.appearance")),(t("app.colours_and_density_on_this_device")),'sun'],['account',(t("app.your_account")),(t("app.sign_out_export_and_privacy")),'settings']].map(([tab,title,description,i])=>'<button data-open-settings="'+tab+'">'+icon(i)+'<span><strong>'+title+'</strong><small>'+description+'</small></span>'+icon('arrow')+'</button>').join('')+'</section></div></div>'
+ return ("<div class=\"family-view\"><section class=\"ux-family-intro\"><div><p class=\"eyebrow\">"+t("app.everyday_life_together")+"</p><h3>")+escapeHtml(getHouseholdName(activeHousehold))+'</h3><p>'+people.length+(" "+t("app.family_profiles_your_role_is")+" ")+escapeHtml(roleLabel(householdRole)).toLocaleLowerCase('da')+'</p></div>'+icon('family')+'</section>'+(setupContext()?'<button class="setup-start" data-setup>'+t('family.start')+'</button>':'')+'<div class="ux-family-grid">'+people.map(person=>'<article class="ux-family-person" style="--person-color:'+escapeHtml(person.color||'#64748b')+'">'+renderPersonAvatar(person,'ux-family-avatar')+'<h4>'+escapeHtml(person.name)+'</h4><p>'+escapeHtml(personRoleLabel(person.role))+'</p><div class="family-person-actions">'+(setupContext()&&['adult','child','barn','voksen'].includes(person.role)?'<button data-profile-access="'+person.id+'">'+t('family.access')+'</button>':'')+(rewardEnabled(person)?'<button data-child-day="'+person.id+("\">"+t("app.my_day")+"</button>"):'')+(rewardsUI.adult?'<button data-reward-config="'+person.id+("\">"+t("app.tasks_rewards")+"</button>"):'')+("<button data-open-settings=\"people\">"+t("app.view_profile")+" ")+icon('arrow')+'</button></div></article>').join('')+'<button class="ux-add-person" data-open-settings="people">'+icon('plus')+("<strong>"+t("app.add_a_person")+"</strong><span>"+t("app.children_do_not_need_their_own_login")+"</span></button></div><div class=\"ux-family-tools\">")+aulaUI.familyCard()+'<section class="family-tool-group"><h3>'+t('polish.family_connections')+'</h3>'+nativeFamily.links()+'</section><section class="family-tool-group"><h3>'+t('polish.family_settings')+'</h3>'+[['family',(t("app.members_and_invitations")),(t("app.give_others_access_to_the_family")),'family'],['feeds',(t("app.calendar_import")),(t("aula.other_calendars")),'calendar'],['device',(t("app.wall_display_and_device")),(t("app.set_up_this_screen_for_your_home")),'today'],['appearance',(t("app.appearance")),(t("app.colours_and_density_on_this_device")),'sun'],['account',(t("app.your_account")),(t("app.sign_out_export_and_privacy")),'settings']].map(([tab,title,description,i])=>'<button data-open-settings="'+tab+'">'+icon(i)+'<span><strong>'+title+'</strong><small>'+description+'</small></span>'+icon('arrow')+'</button>').join('')+'</section></div></div>'
 }
 function renderShortcuts() {
   const config=settingsForDevice().shortcuts,links=[['Homey',config.homey],['Sonos',config.sonos],[config.label||(t("app.shortcut")),config.custom]]
@@ -2924,6 +2956,7 @@ function bindProductControls(freshSettings=true) {
   nativeFamily.bind()
   document.querySelectorAll('[data-product-route]').forEach(button=>button.onclick=()=>setProductRoute(button.dataset.productRoute))
   document.querySelector('#accept-invite')?.addEventListener('click',acceptInvitation)
+  document.querySelector('#dismiss-invite')?.addEventListener('click',()=>{pendingInvite='';sessionStorage.removeItem('familiekalender.pending-invite');render()})
   document.querySelectorAll('[data-settings-tab]').forEach(button=>button.onclick=()=>selectSettingsTab(button.dataset.settingsTab))
   if(freshSettings){
   document.querySelectorAll('[data-archive-person]').forEach(button=>button.onclick=()=>archivePerson(button.dataset.archivePerson))
@@ -3016,11 +3049,13 @@ async function createInvitation(event) {
  info.textContent=(t("app.invitation_created_share_the_link_by_email_valid_for_7_days"))
  await loadMemberships();button.disabled=false
 }
-function renderInvitation() { return pendingInvite?("<section class=\"panel invitation-banner\"><p>"+t("app.you_have_a_family_invitation_use_the_email_it_was_sent_to")+"</p><button id=\"accept-invite\" type=\"button\">"+t("app.accept_invitation")+"</button>")+(!platform.native?'<p><a href="familiekalender://invite#invite='+encodeURIComponent(pendingInvite)+("\">"+t("app.open_invitation_in_the_app")+"</a></p>"):'')+'<p id="invite-accept-message" role="status"></p></section>':'' }
+function renderInvitation() { return pendingInvite?("<section class=\"panel invitation-banner\"><p>"+t("app.you_have_a_family_invitation_use_the_email_it_was_sent_to")+"</p><button id=\"accept-invite\" type=\"button\">"+t("app.accept_invitation")+"</button>")+(!platform.native?'<p><a href="familiekalender://invite#invite='+encodeURIComponent(pendingInvite)+("\">"+t("app.open_invitation_in_the_app")+"</a></p>"):'')+'<button type="button" id="dismiss-invite">'+t('family.dismiss')+'</button><p id="invite-accept-message" role="status"></p></section>':'' }
 async function acceptInvitation() {
  const button=document.querySelector('#accept-invite');button.disabled=true
+ const dismiss=document.querySelector('#dismiss-invite');dismiss.disabled=true
  const {data,error}=await supabase.rpc('accept_household_invitation',{p_token:pendingInvite})
- if(error){document.querySelector('#invite-accept-message').textContent=(t("app.the_invitation_has_expired_been_revoked_or_belongs_to_another_email_also_check_that_your_email_is_confirmed"));button.disabled=false;return}
+ if(error){document.querySelector('#invite-accept-message').textContent=(t("app.the_invitation_has_expired_been_revoked_or_belongs_to_another_email_also_check_that_your_email_is_confirmed"));button.disabled=false;dismiss.disabled=false;return}
+ if(!device.usage&&(platform.isNative||nativeReview)){device.usage='personal';persistDevice()}
  pendingInvite='';sessionStorage.removeItem('familiekalender.pending-invite');await loadHouseholds()
  await activateHousehold(households.find(h=>h.id===data));render();await refreshHousehold()
 }
@@ -3181,6 +3216,8 @@ function restoreInlineFocus(saved){
  if(input&&typeof saved.start==='number')input.setSelectionRange(saved.start,saved.end)
 }
 function bindPlanningSurface(){
+ void setup.labels()
+ document.querySelectorAll('[data-setup],[data-profile-access]').forEach(b=>b.onclick=()=>setup.open(b.dataset.profileAccess))
  recipeUI.bind(document)
  document.querySelectorAll('[data-food-tab]').forEach(button=>button.onclick=()=>setProductRoute(button.dataset.foodTab))
  const dismiss=document.querySelector('#dismiss-message');if(dismiss)dismiss.onclick=()=>{message='';document.querySelector('#message').textContent='';document.querySelector('.ux-notice').hidden=true}

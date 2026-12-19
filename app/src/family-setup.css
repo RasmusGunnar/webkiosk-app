@@ -1,0 +1,37 @@
+.setup-dialog {
+  width:min(460px,calc(100% - 24px)); max-width:none;
+  max-height:calc(var(--visual-height,100dvh) - 36px);
+  margin:auto; padding:0; border:0; border-radius:22px;
+  background:var(--panel,#fff); color:var(--ink,#152c32);
+  box-shadow:0 20px 70px #112c3940; overscroll-behavior:contain;
+}
+.setup-dialog::backdrop {background:#0b243966;backdrop-filter:blur(4px)}
+.setup-inner {padding:clamp(16px,5vw,26px);overflow-wrap:anywhere}
+.setup-inner header,.setup-inner header span,.setup-inner footer,.setup-inner label.setup-color {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.setup-inner header span {font-weight:650;justify-content:start}
+.setup-inner svg {width:22px;height:22px;flex-shrink:0}
+.setup-inner h2 {font-size:1.55rem;letter-spacing:-.03em;line-height:1.2;margin:18px 0 8px;outline:none}
+.setup-inner p {font-size:.94rem;line-height:1.45;margin:8px 0 12px}
+.setup-inner .setup-hint,.setup-inner small {opacity:.8}
+.setup-inner small {display:block;margin-top:3px}
+.setup-progress {display:flex;gap:6px;margin-top:12px}
+.setup-progress i {flex:1;height:4px;background:#94a3b855;border-radius:4px}
+.setup-progress .done {background:#26927d}
+.setup-inner form,.setup-inner label {display:grid;gap:8px;min-width:0}
+.setup-inner form,.setup-inner footer {border-top:1px solid #94a3b84d;margin-top:16px;padding-top:16px;gap:12px}
+.setup-inner label {font-size:.88rem;font-weight:600}
+.setup-inner input,.setup-inner select {width:100%;min-width:0;min-height:44px;font-size:16px;border:1px solid #94a3b888;border-radius:10px;padding:8px;color:inherit;background:transparent}
+.setup-inner input[type=color] {width:64px;padding:3px}
+.setup-inner button,.setup-start {min-height:44px;border-radius:12px;padding:9px 14px;font-weight:650;border:0;background:#94a3b825;color:inherit;white-space:normal}
+.setup-inner header button {font-size:22px;min-width:44px}
+.setup-inner button.setup-primary,.setup-start {background:#156854;color:white}
+.setup-start {margin:12px 0}
+.setup-inner footer {flex-wrap:wrap}
+.setup-inner footer a {width:100%;text-align:center;padding:8px}
+.setup-inner [role=alert]:empty {display:none}
+.setup-row {display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0}
+.setup-row+.setup-row {border-top:1px solid #94a3b833}
+.setup-row .person-bubble {width:40px;height:40px}
+.setup-options {display:flex;flex-wrap:wrap;gap:8px}

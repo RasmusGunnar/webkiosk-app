@@ -1,0 +1,38 @@
+import {strict as assert} from 'node:assert'
+import {randomUUID} from 'node:crypto'
+import {db,query,actor,ids} from './tasks-people-db.mjs'
+const one=async(sql,v=[])=> (await query('select '+sql+' as value',v)).rows[0].value
+try {
+ const guest=randomUUID()
+ await actor(null)
+ await query("insert into auth.users(id,email) values ($1,'child@example.test')",[guest])
+ await query("update auth.users set email='owner@example.test',email_confirmed_at=now() where id=$1",[ids.adult])
+ await actor(ids.adult)
+ const h=await one("public.create_household('Test')")
+ const act=(action,pid=null,uid=null,name=null,role=null,email=null)=>one('public.family_profile_action($1,$2,$3,$4,$5,$6,$7,$8)',[h,action,pid,uid,name,role,email,'#123456'])
+ const me=await act('create_self',null,null,'Peter','adult')
+ await assert.rejects(act('create',null,null,' peter ','child'),{code:'23505'})
+ await assert.rejects(act('create_self',null,null,'Duplicated','adult'),{code:'23505'})
+ await act('unlink',me,ids.adult)
+ await assert.rejects(act('link',ids.rasmus,ids.adult),{code:'23505'})
+ const kid=await act('create',null,null,'Malte','child')
+ await assert.rejects(act('link',kid,ids.adult),{code:'23505'})
+ await act('link',me,ids.adult)
+ const invite=(email)=>act('invite',kid,null,null,'child',email)
+ await assert.rejects(invite('owner@example.test'),{code:'23505'})
+ const token=await invite('child@example.test')
+ await assert.rejects(invite('other@example.test'),{code:'23505'})
+ const accept=()=>one('public.accept_household_invitation($1)',[token])
+ await assert.rejects(accept(),/Invalid or expired/)
+ await actor(guest)
+ await assert.rejects(accept(),/Invalid or expired/)
+ await actor(null)
+ await query('update auth.users set email_confirmed_at=now() where id=$1',[guest])
+ await actor(guest)
+ assert.equal(await accept(),h)
+ assert.equal(await one('(select person_id from public.household_members where household_id=$1 and user_id=$2)',[h,guest]),kid)
+ await assert.rejects(accept(),/Invalid or expired/)
+ await assert.rejects(act('unlink',kid,guest),{code:'42501'})
+ await assert.rejects(act('link',me,guest),{code:'42501'})
+ console.log('PASS profile assignment, invitation acceptance, verification, isolation and role checks')
+} finally {await db.close()}
